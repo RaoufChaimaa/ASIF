@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASIF console</title>
+<style>
+:root{color-scheme:light;--bg:#f4f5f7;--panel:#fff;--ink:#16191f;--mute:#5f6875;--line:#dfe2e7;--soft:#f7f8fa;--acc:#1f4fbf;--ok:#1e8a52;--warn:#c27c00;--bad:#c62828;--off:#8b929c;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;overflow-x:clip}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:4px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.ph small{font-weight:400;color:var(--mute);font-size:13px}
+.pb{padding:12px}
+.m{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button{font:inherit;font-size:14px;min-height:40px;padding:0 12px;border-radius:3px;border:1px solid #c9ced6;background:#fff;color:var(--ink);cursor:pointer}
+button:hover{background:var(--soft)}button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600;color:var(--mute);font-size:13px;background:var(--soft)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.c0{background:var(--ok)}.c1{background:var(--warn)}.c2{background:var(--bad)}.cx{background:var(--off)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.bar{background:#fff;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px max(2vw,14px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.brand svg{flex:none}
+.brand span{font-weight:400;color:var(--mute);font-size:14px}
+.site{color:var(--mute);font-size:14px}
+.sp{flex:1}
+.sim{font-size:12.5px;font-weight:600;color:#7a4b00;background:#fff4dc;border:1px solid #f0d49a;padding:3px 8px;border-radius:3px}
+.clock{font-size:20px;font-weight:600}
+.state{font-weight:700;font-size:14px;padding:6px 12px;border-radius:3px;color:#fff;min-width:96px;text-align:center}
+.s0{background:var(--ok)}.s1{background:var(--warn)}.s2{background:var(--bad)}
+.simbar{background:#eceef1;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:8px max(2vw,14px);font-size:14px}
+.simbar b{font-size:13px;color:var(--mute);font-weight:600}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+</style>
+<header class="bar">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 2 C13 2 5 12 5 17 a8 8 0 0 0 16 0 C21 12 13 2 13 2Z" fill="#1f4fbf"/><path d="M8 18 q2.5 -2 5 0 t5 0" stroke="#fff" stroke-width="1.8" fill="none"/></svg>ASIF <span>Monitoring console</span></div>
+  <div class="site">Demo corridor · wadi crossing + slope segment</div>
+  <div class="sp"></div>
+  <span class="sim">SIMULATION · not an official warning</span>
+  <span class="clock m" id="clock">14:00</span>
+  <span class="state s0" id="state">LOW</span>
+</header>
+<div class="simbar">
+  <b>Scenario</b>
+  <div class="grp" id="scs"><button data-sc="flood">Heavy rain / rising water</button><button data-sc="rock">Slope instability</button><button data-sc="normal">Normal conditions</button></div>
+  <b>Playback</b>
+  <div class="grp"><button id="play">Pause</button><button id="rst">Restart</button><span class="grp" id="sps"><button data-sp="1">1×</button><button data-sp="4">4×</button><button data-sp="10">10×</button></span></div>
+  <b>Fault tests</b>
+  <div class="grp"><button id="gwb">Cut backhaul</button><button id="flt">Inject WL-02 fault</button></div>
+</div>
+
+<style>
+.dash{padding:14px max(2vw,14px);display:grid;gap:14px;max-width:1500px;margin:0 auto}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+@media(max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{padding:10px 12px}
+.tile .t{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.tile .t b{font-family:var(--mono);color:var(--ink);font-weight:600}
+.tile .v{font-size:24px;font-weight:600;margin:4px 0 0}
+.tile .v small{font-size:13px;color:var(--mute);font-weight:400;margin-left:3px}
+.tile .s{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;align-items:center;gap:6px}
+.tile svg{width:64px;height:22px;flex:none}
+.row2{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:980px){.row2{grid-template-columns:minmax(0,1fr)}}
+svg.plan{width:100%;height:auto;display:block}
+.plan text{font:14px "Segoe UI",Roboto,Arial,sans-serif;fill:var(--mute)}
+.plan .id{font:600 13px var(--mono);fill:var(--ink)}
+.lk{stroke:#9aa1ab;stroke-width:1;stroke-dasharray:3 4;fill:none}
+.lk.off{stroke:var(--bad)}
+.ahead{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ahead .big{font-size:26px;font-weight:700}
+.rs{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:14px}
+.rs li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--line)}
+.kv dt{color:var(--mute)}.kv dd{margin:0}
+.acts{list-style:none;margin:6px 0 0;padding:0;font-size:14px;display:grid;gap:3px}
+.acts li::before{content:"";display:inline-block;width:12px;height:12px;border:1px solid #b9bfc8;border-radius:2px;margin-right:8px;vertical-align:-1px}
+.acts li.on::before{background:var(--acc);border-color:var(--acc);box-shadow:inset 0 0 0 2px #fff}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+#ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+<main class="dash">
+  <section class="tiles" id="tiles" aria-label="Station readings"></section>
+
+  <section class="row2">
+    <div class="p">
+      <div class="ph">Site diagram <small>schematic, not to scale</small></div>
+      <div class="pb">
+        <svg class="plan" id="plan" viewBox="0 0 900 430" role="img" aria-label="Site diagram: rain gauge RG-01 and water-level stations WL-01 and WL-02 upstream on the wadi, WL-03 at the road crossing, slope station SL-01 on a cliff section of the road, gateway GW-01 and roadside sign LED-01">
+          <defs>
+            <pattern id="gd" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#f0f1f4"/></pattern>
+            <pattern id="ht" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#9aa1ab"/></pattern>
+          </defs>
+          <rect width="900" height="430" fill="url(#gd)"/>
+          <path d="M40 40 C160 10 320 30 420 70 C520 110 560 60 660 70" fill="none" stroke="#c9ced6" stroke-width="1.5" stroke-dasharray="8 6"/>
+          <text x="48" y="30">Catchment boundary</text>
+          <path d="M60 120 Q200 90 330 150 T600 170" fill="none" stroke="#e3e6ea"/>
+          <path d="M40 190 Q220 160 360 220 T640 240" fill="none" stroke="#e3e6ea"/>
+          <path d="M700 300 L740 250 L800 245 L860 215 L900 220 L900 300 Z" fill="url(#ht)" opacity=".6"/>
+          <path d="M700 300 L740 250 L800 245 L860 215 L900 220" fill="none" stroke="#7d848e" stroke-width="1.5"/>
+          <text x="826" y="206">Rock slope</text>
+          <path id="r1" d="M90 70 C150 110 140 160 200 190" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
+          <path id="r2" d="M200 190 C290 235 330 250 380 290" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
+          <path id="r3" d="M380 290 C420 320 470 335 520 345 C570 355 600 380 620 430" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/>
+          <text x="58" y="64">Wadi</text>
+          <path d="M0 352 C200 340 400 352 520 345 C650 338 780 305 900 300" fill="none" stroke="#3d434c" stroke-width="5"/>
+          <text x="20" y="378">Access road</text>
+          <text x="890" y="326" text-anchor="end">to town / hospital →</text>
+          <rect x="400" y="368" width="70" height="40" fill="url(#ht)" stroke="#9aa1ab"/>
+          <text x="435" y="425" text-anchor="middle">Village</text>
+          <rect x="560" y="370" width="26" height="22" fill="none" stroke="#9aa1ab"/><text x="594" y="386">School</text>
+          <circle id="ford" cx="520" cy="345" r="10" fill="var(--acc)" opacity=".22"/>
+          <text x="520" y="330" text-anchor="middle" style="font-size:13px">ford</text>
+          <g id="links"></g>
+          <path d="M640 128 L652 108 L664 128 Z" fill="none" stroke="#3d434c" stroke-width="1.6"/><line x1="652" y1="108" x2="652" y2="94" stroke="#3d434c" stroke-width="1.6"/><text class="id" x="672" y="118">GW-01</text><text x="672" y="135">LoRaWAN gateway · 4G backhaul</text>
+          <rect id="vmsR" x="446" y="298" width="52" height="18" fill="var(--ok)"/><text class="id" x="472" y="292" text-anchor="middle">LED-01</text>
+          <g id="rocks" style="display:none"><path d="M745 302 l8 -6 l9 3 l2 7 z M770 300 l6 -5 l7 4 l-2 5 z M790 296 l7 -4 l6 4 l-3 5 z" fill="var(--bad)"/></g>
+          <g id="nodes"></g>
+          <text id="offx" x="652" y="156" style="fill:var(--bad);display:none">backhaul down</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="p">
+      <div class="ph">Active alert <small id="since"></small></div>
+      <div class="pb">
+        <div class="ahead"><span class="big" id="abig">LOW</span><span id="ahz" style="color:var(--mute)">No configured rule indicates an elevated condition</span></div>
+        <ul class="rs" id="rs"></ul>
+        <dl class="kv">
+          <dt>Est. arrival at ford</dt><dd id="eta">—</dd>
+          <dt>Protocol (demo)</dt><dd id="proto">Continue monitoring</dd>
+        </dl>
+        <ul class="acts" id="acts"></ul>
+        <div class="btnrow"><button id="ack" disabled>Acknowledge</button><button id="ok" hidden>Confirm all-clear (field)</button></div>
+        <p class="hint" id="hint">Alerts escalate automatically. Lowering an alert requires field confirmation by an authorised operator.</p>
+      </div>
+    </div>
+  </section>
+
+<style>
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}@media(max-width:900px){.cgrid{grid-template-columns:minmax(0,1fr)}}
+.ch{position:relative;height:210px}
+svg.prof{width:100%;height:auto;display:block}
+.prof text{font:12.5px "Segoe UI",Roboto,Arial,sans-serif;fill:var(--mute)}
+</style>
+  <section class="cgrid">
+    <div class="p"><div class="ph">Water level <small>cm</small></div><div class="pb"><div class="ch"><canvas id="c1"></canvas></div></div></div>
+    <div class="p"><div class="ph">Rainfall · RG-01 <small>mm/h · mm (1 h, 24 h)</small></div><div class="pb"><div class="ch"><canvas id="c2"></canvas></div></div></div>
+    <div class="p"><div class="ph">Slope · SL-01 <small>tilt ° · displacement mm · vibration mg</small></div><div class="pb"><div class="ch"><canvas id="c3"></canvas></div></div></div>
+    <div class="p"><div class="ph">Depth along wadi <small>WL-01 (km 14) → ford (km 0)</small></div><div class="pb"><svg class="prof" id="prof" viewBox="0 0 600 210" role="img" aria-label="Water depth profile along the wadi"></svg></div></div>
+  </section>
+
+<style>
+.row5{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:1100px){.row5{grid-template-columns:minmax(0,1fr)}}
+.mtab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:14px;margin:0}
+.mtab dt{color:var(--mute)}.mtab dd{margin:0}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+@media(max-width:600px){.mrow{grid-template-columns:minmax(0,1fr)}}
+svg.sc{width:100%;height:auto;display:block}
+.sc text{font:12px "Segoe UI",Roboto,Arial,sans-serif;fill:var(--mute)}
+pre.cap{margin:0;background:var(--soft);border:1px solid var(--line);border-radius:3px;padding:10px;font:12.5px/1.45 var(--mono);height:236px;overflow:auto;white-space:pre}
+.seg td:first-child{width:46%}
+</style>
+  <section class="row5">
+    <div class="p"><div class="ph">Forecast model <small>travel time and attenuation, refit after each event</small></div><div class="pb">
+      <div class="mrow">
+        <dl class="mtab" id="mstat"></dl>
+        <svg class="sc" id="msc" viewBox="0 0 300 200" role="img" aria-label="Peak stage at WL-01 against peak depth at the ford for recorded events, with the fitted line"></svg>
+      </div>
+      <p class="hint" style="margin-top:4px">Scatter: peak WL-01 vs peak ford depth (cm). Circles: archive events; orange squares: events observed by the system.</p>
+      <p class="hint" id="mlast">Model fitted on the event archive. Run the heavy-rain scenario to the end to add an observed event.</p>
+      <p class="hint">Method: α by least squares through the baseline, h₃ − b₃ = α (h₁ − b₁); τ by cross-correlation of the WL-01 and WL-03 series. The 8 archive events are synthetic for this demo; in a pilot they come from basin-agency records and the first monitored floods.</p>
+    </div></div>
+    <div class="p"><div class="ph">Road network output <small>status feed for navigation apps, radio and Civil Protection</small></div><div class="pb">
+      <table class="seg"><thead><tr><th>Segment</th><th>Status</th></tr></thead><tbody id="segs"></tbody></table>
+      <p class="hint" id="detour" style="margin:8px 0 10px">No detour required.</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><b style="font-size:14px">CAP 1.2 message <span style="font-weight:400;color:var(--mute)">(status: Exercise)</span></b><button id="cpcap">Copy XML</button></div>
+      <pre class="cap" id="cap">No active message.</pre>
+    </div></div>
+  </section>
+
+<style>
+.row3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:start}
+@media(max-width:1100px){.row3{grid-template-columns:minmax(0,1fr)}}
+.led{background:#0c0c0c;border:5px solid #30343a;border-radius:3px;padding:16px 10px;text-align:center;min-height:118px;display:grid;place-content:center;gap:4px;font-weight:700;font-family:var(--mono)}
+.led .ar{font-size:21px;font-family:"Segoe UI",Tahoma,Arial,sans-serif}.led .fr{font-size:15px}
+.siren{margin-top:10px;font-size:14px;color:var(--mute)}
+.on{animation:bl .8s steps(2) infinite}@keyframes bl{50%{opacity:.25}}
+.out{height:262px;overflow:auto;font-size:14px}
+.out div{padding:8px 12px;border-bottom:1px solid var(--line)}
+.out .h{font-family:var(--mono);font-size:12.5px;color:var(--mute);display:block}
+.log{list-style:none;margin:0;padding:0;height:300px;overflow:auto;font-size:13.5px}
+.log li{padding:6px 12px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:8px}
+.log time{font-family:var(--mono);color:var(--mute)}
+</style>
+  <section class="row3">
+    <div class="p"><div class="ph">LED-01 roadside sign <small id="ledmode">local control</small></div><div class="pb"><div class="led" id="led"></div><div class="siren"><span class="dot cx" id="sir"></span><span id="sirt">SIR-01 siren off</span></div></div></div>
+    <div class="p"><div class="ph">SMS outbox <small id="smsn">0 messages</small></div><div class="out" id="scr"></div></div>
+    <div class="p"><div class="ph">Event log <small id="logn"></small></div><ol class="log" id="log"></ol></div>
+  </section>
+
+<style>
+.row4{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:1100px){.row4{grid-template-columns:minmax(0,1fr)}}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--bad);font-weight:600}
+</style>
+  <section class="row4">
+    <div class="p"><div class="ph">Device health <small>report-by-exception · interval tightens with alert state</small></div><div class="scroll"><table class="stack"><thead><tr><th>Device</th><th>Sensors</th><th>Status</th><th>Battery</th><th>RSSI</th><th>Interval</th><th>Last uplink</th></tr></thead><tbody id="tb"></tbody></table></div></div>
+    <div class="p"><div class="ph">Test record <small>this run</small></div><div class="scroll"><table><tbody id="kpi"></tbody></table></div><div class="pb" style="padding-top:0"><button id="cp" style="margin-top:10px">Copy test record</button> <span class="hint" id="cpn"></span></div></div>
+  </section>
+
+  <p class="hint" style="margin:0 0 8px">ASIF (asif means “river” in Tamazight) · hackathon prototype. All readings are simulated; thresholds are illustrative placeholders, not certified safety limits; SMS, sign and siren outputs are simulations. The demo corridor is modelled on an unbridged wadi crossing and a mountain-road rock slope (candidate sites for field assessment).</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const clk=t=>{const m=14*60+Math.max(0,t);return pad(Math.floor(m/60)%24)+':'+pad(m%60)};
+const LN=['LOW','WARNING','HIGH'];
+const SC={flood:'Heavy rain / rising water',rock:'Slope instability',normal:'Normal conditions'};
+const EXP={flood:2,rock:2,normal:0};
+const ID={S1:'WL-01',S2:'WL-02',S3:'WL-03'};
+const B={S1:25,S2:18,S3:4},TH={S1:[60,100],S2:[50,90],S3:[20,30]};
+const DUR=180,LAG2=20,LAG3=45,DS1=B.S1+(30-B.S3)/0.5;
+const OPS=6,SUBS=508;
+const POS={R1:[60,110],S1:[150,140],S2:[300,245],S3:[545,330],G1:[780,250]};
+const GW=[652,110];
+function prng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+let st,timer=null,speed=1,charts=null;
+const ARCH=(()=>{const r=prng(99),a=[];for(let k=0;k<8;k++){const p1=60+r()*170,lag=48+(r()-.5)*12,al=0.53+(r()-.5)*.08;a.push({p1:+p1.toFixed(0),p3:+(B.S3+al*(p1-B.S1)).toFixed(1),lag:+lag.toFixed(1),src:'a'})}return a})();
+function fit(){const x=ARCH.map(e=>e.p1-B.S1),y=ARCH.map(e=>e.p3-B.S3),al=x.reduce((s,v,j)=>s+v*y[j],0)/x.reduce((s,v)=>s+v*v,0),lg=ARCH.map(e=>e.lag),mu=lg.reduce((a,b)=>a+b)/lg.length,sd=Math.sqrt(lg.reduce((a,b)=>a+(b-mu)**2,0)/(lg.length-1)),res=Math.sqrt(y.reduce((s,v,j)=>s+(v-al*x[j])**2,0)/(y.length-1));return{alpha:al,tau:mu,sd,res,n:ARCH.length,obs:ARCH.filter(e=>e.src==='o').length}}
+let M=fit(),capSeq=0;
+function corr(a,b){const n=a.length,ma=a.reduce((s,v)=>s+v,0)/n,mb=b.reduce((s,v)=>s+v,0)/n;let num=0,da=0,db=0;for(let j=0;j<n;j++){const x=a[j]-ma,y=b[j]-mb;num+=x*y;da+=x*x;db+=y*y}return num/Math.sqrt(da*db||1)}
+function learn(i){
+  const D=st.d,s1=D.S1.slice(0,i+1).map(v=>v>200?null:v),s3=D.S3.slice(0,i+1);let best=0,bl=0;
+  for(let L=15;L<=90;L++){const a=[],b=[];for(let j=0;j+L<=i;j++){if(s1[j]!=null){a.push(s1[j]);b.push(s3[j+L])}}if(a.length>30){const c=corr(a,b);if(c>best){best=c;bl=L}}}
+  const p1=Math.max(...s1.filter(v=>v!=null)),p3=Math.max(...s3),old=M;
+  ARCH.push({p1:+p1.toFixed(0),p3:+p3.toFixed(1),lag:bl,src:'o'});M=fit();st.learned=true;
+  st.fitMsg=`Event added at ${clk(st.t)}: observed τ = ${bl} min (r = ${best.toFixed(3)}), peaks ${p1.toFixed(0)} / ${p3.toFixed(0)} cm. τ ${old.tau.toFixed(1)} → ${M.tau.toFixed(1)} min, α ${old.alpha.toFixed(3)} → ${M.alpha.toFixed(3)} (n = ${M.n}).`;
+  addLog('Forecast model refit: '+st.fitMsg);
+}
+
+function rainTrue(t){
+  if(t<0)return 0;
+  if(st.sc==='flood')return 48*Math.exp(-(((t-35)/14)**2))+(t>5&&t<80?2:0);
+  if(st.sc==='rock')return t<150?9+3*Math.sin(t/17)+(t>40&&t<110?2:0):1;
+  return t>100&&t<120?1.5:0;
+}
+function addLog(tx){st.log.push({t:st.t,tx})}
+function reset(sc){
+  st={sc,t:-1,r:prng(sc==='flood'?7:sc==='rock'?11:3),s1:B.S1,s1h:[],tilt:0,disp:0,cum:sc==='rock'?18:sc==='flood'?2:0,
+    d:{rain:[],r1h:[],cum:[],S1:[],S2:[],S3:[],tilt:[],disp:[],vib:[]},cur:{s1:B.S1,s2:B.S2,s3:B.S3},
+    online:true,rx:-1,fault:null,cap:'',capOn:false,learned:false,fitMsg:'',good:{},sus:{},held:0,hz:'',since:null,ack:false,edge:0,edgeHz:'',log:[],sms:[],replay:false,
+    warnAt:null,highAt:null,dangerAt:null,rockAt:null,tickets:0,outage:null,offAct:false,synced:null,
+    bat:{R1:93,S1:88,S2:91,S3:95,G1:86,GW:99},rssi:{R1:-104,S1:-109,S2:-98,S3:-91,G1:-101},reasons:[],eta:null,comp:0};
+  addLog('Session started · scenario: '+SC[sc]);
+  if(charts)for(const c of Object.values(charts)){c.data.datasets.forEach(d=>{if(!d.fixed)d.data=[]});c.update('none')}
+  render();
+}
+function rate(k,i){return st.sus[k]?0:st.d[k][i]-st.d[k][Math.max(0,i-10)]}
+function step(){
+  if(st.t>=DUR){pause();addLog('Scenario complete');render();return}
+  const t=++st.t,r=st.r,n=a=>(r()-.5)*2*a,D=st.d;
+  const rt=Math.max(0,rainTrue(t)+n(.6));
+  st.cum+=rt/60;
+  st.s1+=0.11*Math.max(0,rainTrue(t-15)-12)-0.022*(st.s1-B.S1);
+  st.s1h[t]=st.s1;
+  const h=k=>st.s1h[Math.max(0,t-k)]??B.S1;
+  const s2=B.S2+0.85*(h(LAG2)-B.S1),s3=B.S3+0.5*(h(LAG3)-B.S1);
+  st.cur={s1:st.s1,s2,s3};
+  let tr=0.00015*Math.max(0,st.cum-22),vib=3+n(1.2);
+  if(st.sc==='rock'){
+    if(t>85&&t<138)tr+=0.0008*Math.exp((t-85)/18);
+    const p=t>60?Math.min(.5,(t-60)/120):.01;
+    if(t<138&&r()<p)vib=35+r()*105;
+    if(t===138){vib=950;st.tilt+=0.6;st.disp+=14;st.rockAt=t}
+    if(t>138)tr=0.0002;
+  }
+  st.tilt+=tr;st.disp+=tr*10+Math.abs(n(.004));
+  D.rain[t]=+rt.toFixed(1);D.cum[t]=+st.cum.toFixed(1);
+  D.r1h[t]=+(D.rain.slice(Math.max(0,t-59),t+1).reduce((a,b)=>a+b,0)/60).toFixed(1);
+  D.S1[t]=+(st.s1+n(.8)).toFixed(1);D.S2[t]=+(s2+n(.8)).toFixed(1);D.S3[t]=+Math.max(0,s3+n(.5)).toFixed(1);
+  if(st.fault&&t<=st.fault.until)D[st.fault.id][t]=+(300+r()*12).toFixed(1);
+  D.tilt[t]=+st.tilt.toFixed(3);D.disp[t]=+st.disp.toFixed(2);D.vib[t]=Math.round(Math.max(0,vib));
+  if(st.dangerAt==null&&s3>=30){st.dangerAt=t;addLog('Ground truth: ford depth reached 30 cm')}
+  if(t===st.rockAt)addLog('Ground truth: rockfall onto road');
+  for(const k in st.bat)st.bat[k]=Math.max(5,st.bat[k]-(st.held===2?.012:st.held===1?.005:.001));
+  if(st.online)st.rx=t;
+  edge(t);evaluate();render();
+}
+function edge(t){
+  if(st.online){st.edge=0;return}
+  const D=st.d,r=D.S1[t]-D.S1[Math.max(0,t-10)],dr=(D.disp[t]-D.disp[Math.max(0,t-30)])*2;
+  let e=0,hz='f';
+  if(dr>=2||D.vib[t]>500&&dr>1){e=2;hz='r'}else if(D.S3[t]>=30||r>=15)e=2;else if(D.S3[t]>=20||r>=5)e=1;
+  if(e>st.edge&&e>st.held){addLog(`GW-01 local rule (backhaul down): LED-01${e===2?' and SIR-01':''} set to ${LN[e]}`);st.edge=e;st.edgeHz=hz;st.offAct=true}
+}
+function evaluate(){
+  const i=st.rx;if(i<0)return;
+  const D=st.d,R=[],add=(l,tx,h)=>R.push({l,tx,h});
+  for(const k of ['S1','S2','S3']){
+    const v=D[k][i],g=st.good[k]??v,up=k==='S2'?rate('S1',i):k==='S3'?rate('S2',i):0,j=v-g;
+    if(Math.abs(j)>60&&up<5&&D.rain[i]<10){
+      if(!st.sus[k]){st.sus[k]=1;st.tickets++;addLog(`${ID[k]}: implausible reading (${j>0?'+':''}${j.toFixed(0)} cm in 1 min, not seen upstream or in rainfall). Flagged as sensor fault; maintenance ticket #${100+st.tickets} opened`)}
+    }else{if(st.sus[k]){st.sus[k]=0;addLog(`${ID[k]}: readings plausible again`)}st.good[k]=v}
+  }
+  const L=k=>st.sus[k]?null:D[k][i];
+  const r1=rate('S1',i),r2=rate('S2',i),h1=D.r1h[i],cum=D.cum[i];
+  if(r1>=15&&(h1>=10||r2>=5))add(2,`Rapid water-level rise detected with heavy rainfall (WL-01 +${r1.toFixed(0)} cm in 10 min; RG-01 ${h1} mm in 1 h)`,'f');
+  else if(r1>=5)add(1,`Water level rising at WL-01: +${r1.toFixed(0)} cm in 10 min`,'f');
+  for(const k of ['S1','S2','S3']){const v=L(k);if(v==null)continue;const[y,rd]=TH[k];if(v>=rd)add(2,`${ID[k]} level ${v.toFixed(0)} cm (HIGH ≥ ${rd})`,'f');else if(v>=y)add(1,`${ID[k]} level ${v.toFixed(0)} cm (WARNING ≥ ${y})`,'f')}
+  if(h1>=15)add(1,`Heavy rainfall: ${h1} mm in the last hour at RG-01`,'f');
+  const tr=(D.tilt[i]-D.tilt[Math.max(0,i-30)])*2,dr=(D.disp[i]-D.disp[Math.max(0,i-30)])*2;
+  const ev=D.vib.slice(Math.max(0,i-30),i+1).filter(v=>v>30&&v<=500).length;
+  const vmax=Math.max(...D.vib.slice(Math.max(0,i-5),i+1));
+  const slopeW=tr>=0.05||dr>=0.5;
+  if(vmax>500&&dr>1)add(2,`Possible rockfall: impact at SL-01 (${vmax} mg) with sudden displacement. Field inspection requested`,'r');
+  else if(st.rockAt!=null&&i>=st.rockAt)add(2,'Rockfall recorded at SL-01; road segment to remain flagged until inspected','r');
+  if(dr>=2)add(2,`Displacement accelerating: ${dr.toFixed(1)} mm/h at SL-01 (HIGH ≥ 2)`,'r');else if(dr>=0.5)add(1,`Displacement ${dr.toFixed(1)} mm/h at SL-01 (WARNING ≥ 0.5)`,'r');
+  if(tr>=0.2)add(2,`Tilt rate ${tr.toFixed(2)}°/h at SL-01 (HIGH ≥ 0.2)`,'r');else if(tr>=0.05)add(1,`Tilt rate ${tr.toFixed(2)}°/h at SL-01 (WARNING ≥ 0.05)`,'r');
+  if(ev>=5&&slopeW)add(2,`Vibration events (${ev} in 30 min) corroborate slope movement`,'r');else if(ev>=2)add(0,`Vibration events: ${ev} in 30 min (supporting indicator only)`,'r');
+  if(cum>=30)add(slopeW?1:0,`Accumulated rainfall ${cum.toFixed(0)} mm in 24 h`,'r');
+  R.sort((a,b)=>b.l-a.l);
+  st.reasons=R;st.comp=R.length?R[0].l:0;st.eta=null;
+  const s3=L('S3'),s1=L('S1');
+  if(s3!=null&&s3>=30)st.eta=0;
+  else{const trg=B.S1+(30-B.S3)/M.alpha,tau=Math.round(M.tau),idx=D.S1.findIndex((v,j)=>j<=i&&v>=trg&&v<200);
+    if(idx>=0&&idx+tau>i)st.eta=idx+tau-i;
+    else if(idx<0&&r1>2&&s1!=null){const e=Math.round((trg-s1)/(r1/10))+tau;if(e<=150)st.eta=e}}
+  if(st.sc==='flood'&&!st.learned&&st.dangerAt!=null&&i>=st.dangerAt+40)learn(i);
+  if(st.comp>st.held)escalate(st.comp,R[0].h,i);
+}
+function msg(l,hz,aud){
+  const e=st.eta,S='[SIMULATION] ';
+  if(aud==='ops')return{l,aud,to:`${OPS} operators`,tx:S+`ASIF ${LN[l]} · ${hz==='r'?'slope segment SL-01':'wadi crossing WL-03'} · ${st.reasons[0].tx}. Open console to review.`};
+  if(l===0)return{l,aud,to:`${SUBS} subscribers`,ar:'رجعات الأمور عادية. الفرقة الميدانية أكدات.',fr:S+'Fin d\'alerte confirmée sur le terrain. Suivez les consignes des autorités.'};
+  if(hz==='r')return{l,aud,to:`${SUBS} subscribers`,ar:'خطر طيحان الحجر فالطريق. ما تدوزوش وتبعو تعليمات السلطات.',fr:S+'Risque de chute de pierres sur ce tronçon. Ne passez pas. Suivez les consignes des autorités.'};
+  return{l,aud,to:`${SUBS} subscribers`,ar:e?`الما كيطلع بزربة. ما تقطعوش الواد. الما غادي يوصل للمقطع فحوالي ${e} دقيقة.`:'الما فالمقطع. ما تقطعوش الواد وتبعو تعليمات السلطات.',fr:S+'Montée rapide des eaux près de ce tronçon. Ne traversez pas. Suivez les consignes des autorités.'};
+}
+function dispatch(l,hz){
+  st.sms.push({...msg(l,hz,'ops'),t:st.t});addLog(`Operator notification sent (${OPS} recipients)`);
+  if(l===2){st.sms.push({...msg(l,hz,'pub'),t:st.t});addLog(`Public SMS sent to ${SUBS} subscribers; LED-01 and SIR-01 activated`)}
+}
+function escalate(l,hz,i){
+  st.held=l;st.hz=hz;st.since=i;st.ack=false;
+  if(st.warnAt==null)st.warnAt=i;
+  if(l===2&&st.highAt==null)st.highAt=i;
+  addLog(`${LN[l]} raised${st.replay?' from buffered data':''}: ${st.reasons[0].tx}`);
+  if(!st.replay)dispatch(l,hz);
+  mkCap(st.capOn?'Update':'Alert');
+}
+function mkCap(type,hz0){
+  capSeq++;const l=st.held,hz=hz0??st.hz,now=new Date(),dt=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`,fl=hz!=='r';
+  st.capOn=type!=='Cancel';
+  const ins=type==='Cancel'?'Fin d\'alerte confirmée sur le terrain.':fl?'Ne traversez pas le gué. Suivez les consignes des autorités.':'Ne vous arrêtez pas sous la falaise. Suivez les consignes des autorités.';
+  st.cap=`<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">\n  <identifier>ASIF-${dt.replace(/-/g,'')}-${String(capSeq).padStart(4,'0')}</identifier>\n  <sender>ops@asif.demo</sender>\n  <sent>${dt}T${clk(st.t)}:00+01:00</sent>\n  <status>Exercise</status>\n  <msgType>${type}</msgType>\n  <scope>Public</scope>\n  <info>\n    <language>fr-MA</language>\n    <category>${fl?'Met':'Geo'}</category>\n    <event>${fl?'Crue soudaine':'Chute de pierres'}</event>\n    <responseType>${type==='Cancel'?'AllClear':'Avoid'}</responseType>\n    <urgency>${type==='Cancel'?'Past':l===2?'Immediate':'Expected'}</urgency>\n    <severity>${type==='Cancel'?'Minor':l===2?'Severe':'Moderate'}</severity>\n    <certainty>${type==='Cancel'?'Observed':st.eta===0||st.rockAt!=null?'Observed':'Likely'}</certainty>\n    <headline>${type==='Cancel'?'Fin d\'alerte':'ASIF '+LN[l]} · ${fl?'gué de la route d\'accès':'tronçon sous falaise'}</headline>\n    <instruction>${ins}</instruction>\n    <parameter><valueName>roadSegment</valueName><value>${fl?'DEMO-RD01-KM00':'DEMO-RD01-KM25'}</value></parameter>\n    <parameter><valueName>trafficStatus</valueName><value>${type==='Cancel'?'open':l===2?'closureRecommended':'caution'}</value></parameter>\n    <area><areaDesc>Corridor de démonstration</areaDesc><geocode><valueName>segmentId</valueName><value>${fl?'DEMO-RD01-KM00':'DEMO-RD01-KM25'}</value></geocode></area>\n  </info>\n</alert>`;
+}
+
+const nodes=['R1','S1','S2','S3','G1'],NID={R1:'RG-01',S1:'WL-01',S2:'WL-02',S3:'WL-03',G1:'SL-01'};
+function nodeLv(k,i){
+  if(i<0)return 0;const D=st.d;
+  if(k==='R1')return D.r1h[i]>=15?1:0;
+  if(k==='G1'){const tr=(D.tilt[i]-D.tilt[Math.max(0,i-30)])*2,dr=(D.disp[i]-D.disp[Math.max(0,i-30)])*2;return dr>=2||tr>=.2?2:dr>=.5||tr>=.05?1:0}
+  const v=D[k][i],[y,r]=TH[k];return v>=r?2:v>=y?1:0;
+}
+{
+  $('#links').innerHTML=[...nodes.map(k=>POS[k]),[472,298]].map(([x,y])=>`<line class="lk" x1="${x}" y1="${y}" x2="${GW[0]}" y2="${GW[1]+18}"/>`).join('');
+  const sub={R1:'',S1:'km 14',S2:'km 6',S3:'km 0',G1:'tilt, crack, vibration'};
+  $('#nodes').innerHTML=nodes.map(k=>{const[x,y]=POS[k];return `<rect id="n${k}" x="${x-7}" y="${y-7}" width="14" height="14" fill="var(--ok)" stroke="#fff" stroke-width="2"/><text class="id" x="${x+13}" y="${y+5}">${NID[k]}</text>${sub[k]?(k==='S3'?`<text x="${x+13}" y="${y+24}">${sub[k]}</text>`:k==='G1'?`<text x="${x+8}" y="${y-14}" text-anchor="end">${sub[k]}</text>`:`<text x="${x+70}" y="${y+5}">${sub[k]}</text>`):''}`}).join('');
+}
+function spark(arr){
+  const a=arr.slice(-60).filter(v=>v!=null);if(a.length<2)return '';
+  const mn=Math.min(...a),mx=Math.max(...a),rg=mx-mn||1;
+  return `<svg viewBox="0 0 64 22" aria-hidden="true"><polyline fill="none" stroke="#7d8794" stroke-width="1.4" points="${a.map((v,j)=>`${(j/(a.length-1)*64).toFixed(1)},${(20-(v-mn)/rg*18).toFixed(1)}`).join(' ')}"/></svg>`;
+}
+function drawProfile(){
+  const W=600,H=210,L=40,R=10,T=12,Bm=26,pw=W-L-R,ph=H-T-Bm,maxD=Math.max(120,Math.ceil((st.cur.s1+20)/40)*40);
+  const X=km=>L+(14-km)/14*pw,Y=d=>T+ph-(Math.max(0,d)/maxD)*ph;
+  const t=Math.max(0,st.t),h1=k=>st.s1h[Math.max(0,t-k)]??B.S1,pts=[];
+  for(let km=14;km>=0;km-=.25){const f=(14-km)/14;pts.push([X(km),Y(B.S1+(B.S3-B.S1)*f+(1-.5*f)*(h1(Math.round(LAG3*f))-B.S1))])}
+  const line=pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L');
+  const g=[];
+  for(let d=0;d<=maxD;d+=maxD/4)g.push(`<line x1="${L}" x2="${W-R}" y1="${Y(d)}" y2="${Y(d)}" stroke="#eceef1"/><text x="${L-6}" y="${Y(d)+4}" text-anchor="end">${d}</text>`);
+  [14,10,6,2,0].forEach(km=>g.push(`<text x="${X(km)}" y="${H-8}" text-anchor="middle">km ${km}</text>`));
+  g.push(`<path d="M${X(14)} ${Y(0)} L${line} L${X(0)} ${Y(0)}Z" fill="var(--acc)" opacity=".14"/><path d="M${line}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/>`);
+  g.push(`<line x1="${X(2)}" x2="${X(0)}" y1="${Y(30)}" y2="${Y(30)}" stroke="var(--bad)" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/><text x="${X(2.2)}" y="${Y(30)+4}" text-anchor="end" style="fill:var(--bad)">30 cm at ford</text>`);
+  [['WL-01',14],['WL-02',6],['WL-03',0]].forEach(([k,km])=>g.push(`<line x1="${X(km)}" x2="${X(km)}" y1="${T}" y2="${T+ph}" stroke="#c9ced6" stroke-dasharray="2 3"/><text x="${X(km)+(km?4:-4)}" y="${T+11}" text-anchor="${km?'start':'end'}" style="fill:var(--ink)">${k}</text>`));
+  $('#prof').innerHTML=g.join('');
+}
+function renderModel(){
+  const trg=B.S1+(30-B.S3)/M.alpha;
+  $('#mstat').innerHTML=[['Travel time τ',`${M.tau.toFixed(1)} ± ${M.sd.toFixed(1)} min`],['Attenuation α',M.alpha.toFixed(3)],['Residual σ',`${M.res.toFixed(1)} cm`],['WL-01 trigger h₁*',`${trg.toFixed(0)} cm`],['Events',`${M.n} (${M.obs} observed)`]].map(([k,v])=>`<dt>${k}</dt><dd class="m">${v}</dd>`).join('');
+  if(st.fitMsg)$('#mlast').textContent=st.fitMsg;
+  const W=300,H=200,L=34,R=18,T=8,Bm=30,mx=240,my=130,X=v=>L+(v/mx)*(W-L-R),Y=v=>T+(H-T-Bm)-(v/my)*(H-T-Bm);
+  const g=[`<line x1="${L}" y1="${Y(0)}" x2="${W-R}" y2="${Y(0)}" stroke="#c9ced6"/><line x1="${L}" y1="${T}" x2="${L}" y2="${Y(0)}" stroke="#c9ced6"/>`];
+  [0,80,160,240].forEach(v=>g.push(`<text x="${X(v)}" y="${H-16}" text-anchor="middle">${v}</text>`));[0,40,80,120].forEach(v=>g.push(`<text x="${L-5}" y="${Y(v)+4}" text-anchor="end">${v}</text>`));
+  g.push(`<text x="${(L+W)/2}" y="${H-2}" text-anchor="middle">peak WL-01, cm</text>`);
+  g.push(`<line x1="${X(B.S1)}" y1="${Y(B.S3)}" x2="${X(mx)}" y2="${Y(B.S3+M.alpha*(mx-B.S1))}" stroke="var(--acc)" stroke-width="1.5"/>`);
+  g.push(`<line x1="${L}" x2="${W-R}" y1="${Y(30)}" y2="${Y(30)}" stroke="var(--bad)" stroke-dasharray="3 3"/><text x="${W-R}" y="${Y(30)-4}" text-anchor="end" style="fill:var(--bad)">30 cm</text>`);
+  ARCH.forEach(e=>g.push(e.src==='o'?`<rect x="${X(e.p1)-4}" y="${Y(e.p3)-4}" width="8" height="8" fill="#d9661f"/>`:`<circle cx="${X(e.p1)}" cy="${Y(e.p3)}" r="3.5" fill="none" stroke="#16191f"/>`));
+  $('#msc').innerHTML=g.join('');
+}
+function renderRoad(signL,signHz){
+  const fl=st.hz==='f'||(!st.hz&&signHz!=='r'),lvF=(st.hz==='f'?st.held:0),lvR=(st.hz==='r'?st.held:0);
+  const sF=st.online?lvF:Math.max(lvF,signHz==='f'?st.edge:0),sR=st.online?lvR:Math.max(lvR,signHz==='r'?st.edge:0);
+  const T=['Open','Caution','Closure recommended'];
+  $('#segs').innerHTML=[['RD-01 km 0.0 · ford (WL-03)',sF],['RD-01 km 2.5 · rock slope (SL-01)',sR]].map(([n,v])=>`<tr><td>${n}</td><td><span class="dot c${v}"></span>${T[v]}</td></tr>`).join('');
+  $('#detour').textContent=sF===2||sR===2?'Detour issued: via upstream bridge (demo route), 31 km, about +38 min. Final closure decision rests with the road authority.':sF||sR?'Caution advisory issued; no detour yet.':'No detour required.';
+  $('#cap').textContent=st.cap||'No active message.';
+}
+function kpis(){
+  const t=Math.max(0,st.t),hit=st.sc==='rock'?st.rockAt:st.sc==='flood'?st.dangerAt:null,mx=Math.max(st.held,...st.log.length?[0]:[0]);
+  const reached=st.highAt!=null?2:st.warnAt!=null?1:0,fin=st.t>=DUR;
+  const rows=[['Scenario',SC[st.sc]],['Expected classification',LN[EXP[st.sc]]],
+    ['Highest classification',LN[reached]+(fin||reached>=EXP[st.sc]?(reached===EXP[st.sc]?' · <span class="pass">PASS</span>':' · <span class="fail">CHECK</span>'):' · running')],
+    ['Detection time','≤ 1 min (1-min sampling, report-by-exception)'],
+    ['First WARNING',st.warnAt!=null?clk(st.warnAt):'—'],['First HIGH',st.highAt!=null?clk(st.highAt):'—'],
+    ['Hazard reached road (ground truth)',hit!=null&&hit<=t?clk(hit):(st.sc==='normal'?'n/a':'—')],
+    ['Lead time HIGH → hazard (simulated)',hit!=null&&st.highAt!=null&&hit<=t?`${hit-st.highAt} min`:'—'],
+    ['False alarms',st.sc==='normal'?String(reached>0?1:0):'n/a (hazard scenario)'],
+    ['Missed detection',st.sc==='normal'?'n/a':hit!=null&&hit<=t?(st.highAt!=null&&st.highAt<=hit?'0':'1'):'—'],
+    ['Implausible readings rejected',String(st.tickets)],
+    ['Offline alert continuity',st.outage==null?'not tested this run':st.offAct?'local sign activated during outage':'outage tested, no hazard during outage'],
+    ['Connectivity recovery',st.synced!=null?`${st.synced} buffered records per device synced on reconnect`:'not tested this run']];
+  $('#kpi').innerHTML=rows.map(([k,v])=>`<tr><th style="width:46%">${k}</th><td>${v}</td></tr>`).join('');
+  return rows;
+}
+function render(){
+  const t=Math.max(0,st.t),i=st.rx,D=st.d;
+  const signL=st.online?st.held:Math.max(st.held,st.edge),signHz=st.held>=st.edge?st.hz:st.edgeHz;
+  $('#clock').textContent=clk(t);
+  const s=$('#state');s.className='state s'+st.held;s.textContent=LN[st.held];
+  document.querySelectorAll('#scs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sc===st.sc));
+  document.querySelectorAll('#sps button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.sp===speed));
+  $('#play').textContent=timer?'Pause':(st.t>=DUR?'Complete':'Play');
+  $('#gwb').textContent=st.online?'Cut backhaul':'Restore backhaul';
+  // tiles
+  const tl=[['RG-01','Rainfall (1 h)',i>=0?D.r1h[i]:'—','mm','R1',D.r1h],['WL-01','Upstream, km 14',i>=0?D.S1[i]:'—','cm','S1',D.S1],['WL-02','Mid-reach, km 6',i>=0?D.S2[i]:'—','cm','S2',D.S2],['WL-03','Ford, km 0',i>=0?D.S3[i]:'—','cm','S3',D.S3],['SL-01','Tilt',i>=0?D.tilt[i].toFixed(3):'—','°','G1',D.tilt],['SL-01','Displacement',i>=0?D.disp[i].toFixed(2):'—','mm','G1',D.disp]];
+  $('#tiles').innerHTML=tl.map(([id,nm,v,u,k,arr])=>{const sus=st.sus[k],lv=nodeLv(k,i),c=!st.online?'cx':sus?'cx':'c'+lv,tx=!st.online?'No uplink':sus?'Sensor fault':LN[lv];return `<div class="p tile"><div class="t"><b>${id}</b><span>${nm}</span></div><div class="v m">${v}<small>${u}</small></div><div class="s"><span><span class="dot ${c}"></span>${tx}</span>${spark(arr.slice(0,i+1))}</div></div>`}).join('');
+  // alert panel
+  $('#abig').textContent=LN[st.held];$('#abig').style.color=`var(--${['ok','warn','bad'][st.held]})`;
+  $('#ahz').textContent=st.held?(st.hz==='r'?'Slope segment SL-01':'Wadi crossing WL-03'):'No configured rule indicates an elevated condition';
+  $('#since').textContent=st.held&&st.since!=null?`since ${clk(st.since)}${st.ack?' · acknowledged':''}`:'';
+  const rs=st.reasons.filter(r=>r.l>0||st.held===0).slice(0,5);
+  $('#rs').innerHTML=(rs.length?rs:[{l:0,tx:'All rules within normal range'}]).map(r=>`<li><span class="dot c${r.l}"></span><span>${r.tx}</span></li>`).join('')+(st.held>st.comp?`<li><span class="dot c${st.held}"></span><span>Conditions easing; alert held at ${LN[st.held]} until field confirmation</span></li>`:'');
+  $('#eta').textContent=st.eta===0?'Now (≥ 30 cm)':st.eta!=null?`≈ ${st.eta} ± ${Math.round(M.sd)} min (fitted τ = ${M.tau.toFixed(1)} min)`:'—';
+  $('#proto').textContent=['Continue monitoring','Notify operators; LED-01 shows caution','Notify operators; public SMS; LED-01 closure message; SIR-01'][st.held];
+  const acts=[['Operators notified',st.held>=1],['LED-01 updated',signL>=1],['Public SMS',st.held>=2],['SIR-01 siren',signL>=2]];
+  $('#acts').innerHTML=st.held||signL?acts.map(([a,on])=>`<li class="${on?'on':''}">${a}</li>`).join(''):'';
+  $('#ack').disabled=!(st.held&&!st.ack);
+  const canLower=st.online&&st.comp<st.held;$('#ok').hidden=!canLower;
+  if(canLower)$('#ok').textContent=`Confirm ${LN[st.comp]} (field)`;
+  // plan
+  const c=st.cur,lv3=[c.s1>=TH.S1[1]?2:c.s1>=TH.S1[0]?1:0,c.s2>=TH.S2[1]?2:c.s2>=TH.S2[0]?1:0,c.s3>=TH.S3[1]?2:c.s3>=TH.S3[0]?1:0];
+  const wd=[3+Math.min(7,Math.max(0,(c.s1-B.S1)/15)),3+Math.min(7,Math.max(0,(c.s2-B.S2)/15)),3+Math.min(8,Math.max(0,c.s3/5))];
+  ['#r1','#r2','#r3'].forEach((q,j)=>{const e=$(q);e.setAttribute('stroke-width',wd[j].toFixed(1));e.setAttribute('stroke',lv3[j]?`var(--${['ok','warn','bad'][lv3[j]]})`:'var(--acc)')});
+  $('#ford').setAttribute('r',(8+Math.min(40,Math.max(0,c.s3))).toFixed(0));
+  $('#rocks').style.display=st.rockAt!=null&&t>=st.rockAt?'':'none';
+  for(const k of nodes){const lv=nodeLv(k,i);$('#n'+k).setAttribute('fill',!st.online||st.sus[k]?'var(--off)':`var(--${['ok','warn','bad'][lv]})`)}
+  document.querySelectorAll('.lk').forEach(e=>e.classList.toggle('off',!st.online));
+  $('#offx').style.display=st.online?'none':'';
+  $('#vmsR').setAttribute('fill',`var(--${['ok','warn','bad'][signL]})`);
+  drawProfile();
+  // outputs
+  const col=['#3ddc84','#ffb020','#ff4d4d'][signL];
+  const tx=signL===0?['الطريق مفتوحة','ROUTE OUVERTE']:signHz==='r'?(signL===2?['الطريق مقطوعة · طيحان الحجر','ROUTE FERMÉE · CHUTE DE PIERRES']:['حذاري · خطر طيحان الحجر','PRUDENCE · CHUTES DE PIERRES']):(signL===2?['ممنوع القطيع · فيضان','PASSAGE INTERDIT · CRUE']:['حذاري · الواد كيطلع','PRUDENCE · CRUE POSSIBLE']);
+  $('#led').innerHTML=`<span class="ar" dir="rtl" lang="ar" style="color:${col}">${tx[0]}</span><span class="fr" lang="fr" style="color:${col}">${tx[1]}</span>`;
+  $('#ledmode').textContent=st.online?'controlled by server':'GW-01 local rule';
+  $('#sir').className='dot '+(signL===2?'c2 on':'cx');$('#sirt').textContent=signL===2?'SIR-01 siren active':'SIR-01 siren off';
+  $('#smsn').textContent=`${st.sms.length} message${st.sms.length===1?'':'s'}`;
+  $('#scr').innerHTML=st.sms.length?st.sms.slice().reverse().map(m=>`<div><span class="h">${clk(m.t)} · to ${m.to}</span>${m.aud==='ops'?m.tx:`<span dir="rtl" lang="ar" style="display:block">${m.ar}</span>${m.fr}`}</div>`).join(''):'<div style="color:var(--mute)">Outbox empty</div>';
+  $('#logn').textContent=`${st.log.length} entries`;
+  $('#log').innerHTML=st.log.slice(-80).reverse().map(e=>`<li><time>${clk(e.t)}</time><span>${e.tx}</span></li>`).join('');
+  // devices
+  const up=['15 min','5 min','1 min'][st.held],last=st.online?clk(i):`${clk(i)} (${t-i} buffered)`;
+  const dev=[['RG-01','R1','Tipping-bucket rain gauge'],['WL-01','S1','Radar level sensor'],['WL-02','S2','Radar level sensor'],['WL-03','S3','Ultrasonic level sensor'],['SL-01','G1','Tilt · crack meter · vibration']];
+  $('#tb').innerHTML=dev.map(([id,k,sn])=>{const sus=st.sus[k],lv=nodeLv(k,i),c=!st.online?'cx':sus?'cx':'c'+lv,tx=!st.online?'Buffering':sus?'Fault flagged':LN[lv];return `<tr><td class="m">${id}</td><td>${sn}</td><td><span class="dot ${c}"></span>${tx}</td><td class="m">${st.bat[k].toFixed(0)}%</td><td class="m">${st.rssi[k]} dBm</td><td>${up}</td><td class="m">${last}</td></tr>`}).join('')+`<tr><td class="m">GW-01</td><td>LoRaWAN gateway, 4G backhaul</td><td><span class="dot ${st.online?'c0':'c2'}"></span>${st.online?'Online':'Backhaul down'}</td><td class="m">${st.bat.GW.toFixed(0)}%</td><td class="m">—</td><td>—</td><td class="m">${st.online?clk(t):'—'}</td></tr>`;
+  kpis();
+  renderModel();renderRoad(signL,signHz);
+  if(charts){
+    const sl=k=>D[k].slice(0,i+1);
+    charts.c1.data.datasets[0].data=sl('S1');charts.c1.data.datasets[1].data=sl('S2');charts.c1.data.datasets[2].data=sl('S3');
+    charts.c2.data.datasets[0].data=sl('rain');charts.c2.data.datasets[1].data=sl('r1h');charts.c2.data.datasets[2].data=sl('cum');
+    charts.c3.data.datasets[0].data=sl('tilt');charts.c3.data.datasets[1].data=sl('disp');charts.c3.data.datasets[2].data=sl('vib');
+    for(const k in charts)charts[k].update('none');
+  }
+}
+function pause(){clearInterval(timer);timer=null}
+function play(){pause();if(st.t>=DUR)reset(st.sc);timer=setInterval(step,300/speed)}
+function mkCharts(){
+  if(!window.Chart)return;
+  const labels=Array.from({length:DUR+1},(_,k)=>clk(k)),tick='#6b7380',grid='#eef0f3';
+  Chart.defaults.font={family:'"Segoe UI",Roboto,Arial,sans-serif',size:12};
+  const ax=(pos,title,extra)=>Object.assign({position:pos,beginAtZero:true,ticks:{color:tick},grid:{color:pos==='left'?grid:'transparent'},title:{display:!!title,text:title,color:tick}},extra||{});
+  const base=y=>({animation:false,responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{color:tick,boxWidth:10,boxHeight:2}}},scales:Object.assign({x:{ticks:{color:tick,maxTicksLimit:6,maxRotation:0},grid:{color:grid}}},y)});
+  const ln=(label,c,x)=>Object.assign({label,borderColor:c,backgroundColor:c,pointRadius:0,borderWidth:1.6,tension:.15,data:[]},x||{});
+  charts={
+    c1:new Chart($('#c1'),{type:'line',data:{labels,datasets:[ln('WL-01','#1f4fbf'),ln('WL-02','#6c93e6'),ln('WL-03 ford','#d9661f'),ln('WL-03 HIGH (30 cm)','#c62828',{borderDash:[4,3],borderWidth:1,data:Array(DUR+1).fill(30),fixed:true})]},options:base({y:ax('left','')})}),
+    c2:new Chart($('#c2'),{type:'bar',data:{labels,datasets:[{label:'Intensity mm/h',backgroundColor:'rgba(31,79,191,.45)',data:[],barPercentage:1,categoryPercentage:1},ln('1 h total','#16191f',{type:'line',yAxisID:'y1'}),ln('24 h total','#9aa1ab',{type:'line',yAxisID:'y1',borderDash:[4,3]})]},options:base({y:ax('left','mm/h'),y1:ax('right','mm')})}),
+    c3:new Chart($('#c3'),{type:'line',data:{labels,datasets:[ln('Tilt °','#d9661f'),ln('Displacement mm','#1f4fbf',{yAxisID:'y1'}),{label:'Vibration mg',type:'bar',backgroundColor:'rgba(120,128,140,.35)',data:[],yAxisID:'y2',barPercentage:1,categoryPercentage:1}]},options:base({y:ax('left','°'),y1:ax('right','mm'),y2:{display:false,beginAtZero:true,max:1000}})})
+  };
+}
+$('#scs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;reset(b.dataset.sc);play();render()});
+$('#sps').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;speed=+b.dataset.sp;if(timer)play();render()});
+$('#play').addEventListener('click',()=>{if(timer)pause();else play();render()});
+$('#rst').addEventListener('click',()=>{reset(st.sc);play();render()});
+$('#gwb').addEventListener('click',()=>{
+  if(st.online){st.online=false;st.outage=st.t;addLog('GW-01 backhaul lost. Devices continue sampling and buffer locally; GW-01 local rule active')}
+  else{const o=st.rx,n=st.t-o,h0=st.held;st.online=true;st.synced=n;addLog(`GW-01 backhaul restored: ${n} buffered records per device synced and re-evaluated`);st.replay=true;for(let j=o+1;j<=st.t;j++){st.rx=j;evaluate()}st.replay=false;if(st.edge>st.held){st.held=st.edge;st.hz=st.edgeHz;st.since=st.t}st.edge=0;if(st.held>h0){if(st.comp>=st.held)dispatch(st.held,st.hz);else{st.sms.push({...msg(st.held,st.hz,'ops'),t:st.t});addLog('Alert reached during outage; conditions now easing. Operators notified for review')}}}
+  render();
+});
+$('#flt').addEventListener('click',()=>{st.fault={id:'S2',until:st.t+4};addLog('Test: fault injected at WL-02 (simulated debris under sensor)');render()});
+$('#ack').addEventListener('click',()=>{st.ack=true;addLog(`${LN[st.held]} acknowledged by operator (demo user)`);render()});
+$('#ok').addEventListener('click',()=>{const l=st.comp,hzP=st.hz;addLog(`Field confirmation: alert lowered ${LN[st.held]} → ${LN[l]}`);st.held=l;st.hz=l?st.reasons[0].h:'';st.since=l?st.t:null;if(l===0){st.sms.push({...msg(0,'','pub'),t:st.t});addLog('All-clear SMS sent; LED-01 reset; CAP Cancel published');mkCap('Cancel',hzP)}else mkCap('Update',hzP);render()});
+$('#cpcap').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(st.cap||'');e.target.textContent='Copied'}catch(x){e.target.textContent='Copy blocked'}});
+$('#cp').addEventListener('click',async()=>{const tx=kpis().map(([k,v])=>`${k}: ${v.replace(/<[^>]+>/g,'')}`).join('\n');try{await navigator.clipboard.writeText(tx);$('#cpn').textContent='Copied'}catch(e){$('#cpn').textContent='Copy blocked by browser'}});
+mkCharts();
+reset('flood');
+play();
+}
+</script>
+</body>
+</html>
